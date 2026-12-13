@@ -977,12 +977,26 @@ async function loadEdge() {
         + `<tr><td class="muted">${te('All edge requests (assets included)')}</td><td class="num muted">${fmt(tt.requests)}</td></tr>`
         + '</table></div>'
       + '<div>' + (agents.length
-        ? `<table><tr><th>${te('User agent')}</th><th class="num">${te('Requests')}</th></tr>`
-          + agents.map((a) => `<tr><td title="${esc(a.user_agent)}" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.user_agent)}</td>`
-            + `<td class="num">${fmt(a.requests)}</td></tr>`).join('')
+        ? `<table><tr><th>${te('Name')}</th><th>${te('Category')}</th><th class="num">${te('Requests')}</th></tr>`
+          + agents.map(agentRow).join('')
           + '</table>'
         : `<p class="muted">${te('no data yet')}</p>`) + '</div>'
     + '</div>';
+}
+
+// One edge User-Agent. With a crawler directory imported, the server has named
+// it (GPTBot, Bingbot, Slackbot…) and says what it is for; otherwise the raw UA
+// string is all there is. The full UA always stays in the tooltip.
+function agentRow(a) {
+  const cell = 'max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  const b = a.bot;
+  const name = b
+    ? `<div style="${cell}">${esc(b.name)}</div>`
+      + (b.description ? `<div class="muted" style="${cell};font-size:11px">${esc(b.description)}</div>` : '')
+    : `<div style="${cell}">${esc(a.user_agent)}</div>`;
+  return `<tr><td title="${esc(a.user_agent)}">${name}</td>`
+    + `<td>${b ? esc(t(CRAWLER_CAT[b.category] || b.category)) : '<span class="muted">—</span>'}</td>`
+    + `<td class="num">${fmt(a.requests)}</td></tr>`;
 }
 
 // friendly names for the categories the public directories use; unknown keys
@@ -994,6 +1008,7 @@ const CRAWLER_CAT = {
   monitoring: 'Monitoring', security: 'Security scanner', archive: 'Archiving',
   social: 'Social preview', academic: 'Academic', accessibility: 'Accessibility',
   aggregator: 'Aggregator', page_preview: 'Link preview', uncategorized: 'Uncategorised',
+  feed_reader: 'Feed reader', http_library: 'HTTP library', browser_automation: 'Browser automation',
 };
 
 // Traffic-health strip — every ratio the alert rules watch, shown ALWAYS with

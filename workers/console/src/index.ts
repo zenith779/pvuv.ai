@@ -477,7 +477,9 @@ async function api(request: Request, env: Env, url: URL): Promise<Response> {
           ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`)
           .bind('bot_directory_meta', JSON.stringify(meta), now),
       ]);
-      await env.SITE_CONFIG.put(BOTDIR_KV_KEY, JSON.stringify(parsed.entries));
+      // ingest only matches and labels, so its copy skips the descriptions
+      await env.SITE_CONFIG.put(BOTDIR_KV_KEY,
+        JSON.stringify(parsed.entries.map(({ pattern, name, category }) => ({ pattern, name, category }))));
       return json({ ok: true, imported: true, updated_at: now, ...meta });
     }
   }
