@@ -385,8 +385,21 @@ document.getElementById('create').addEventListener('submit', async (e) => {
     timezone: document.getElementById('tz').value,
     engaged_seconds: parseInt(document.getElementById('engaged').value, 10) || 15,
   };
-  const r = await guard(await fetch('/api/sites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
-  const data = await r.json();
+  // one request at a time: a double click (or Enter then click) used to POST
+  // twice and register the same site under two ids
+  const submit = e.currentTarget.querySelector('button[type="submit"]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  let r, data;
+  try {
+    r = await guard(await fetch('/api/sites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+    data = await r.json();
+  } catch (err) {
+    document.getElementById('err').textContent = t('failed');
+    return;
+  } finally {
+    submit.disabled = false;
+  }
   if (!r.ok) { document.getElementById('err').textContent = data.error || t('failed'); return; }
   document.getElementById('err').textContent = '';
   // src: f.js as hosted by this console deployment (DEPLOY.md step 8);
