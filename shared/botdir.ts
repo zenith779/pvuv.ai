@@ -27,6 +27,8 @@ export interface BotEntry {
   name: string;
   /** normalized category, e.g. 'search' / 'ai_training' / 'seo' */
   category: string;
+  /** what the bot is for, in the source's own words (optional, display only) */
+  description?: string;
 }
 
 export interface ParsedDirectory {
@@ -47,6 +49,7 @@ const MIN_PATTERN_LEN = 3;
 const PATTERN_KEYS = ['pattern', 'ua_pattern', 'uaPattern', 'user_agent', 'userAgent', 'ua', 'regex', 'token', 'slug', 'name', 'bot'];
 const CATEGORY_KEYS = ['category', 'categories', 'bot_category', 'botCategory', 'type', 'classification', 'kind', 'group'];
 const NAME_KEYS = ['name', 'bot', 'title', 'operator', 'owner', 'company', 'slug'];
+const DESCRIPTION_KEYS = ['description', 'purpose', 'function', 'summary'];
 
 /** Arrays can arrive bare or wrapped by an API envelope. */
 const ARRAY_KEYS = ['result', 'results', 'bots', 'agents', 'data', 'directory', 'items', 'entries'];
@@ -115,6 +118,7 @@ export function parseBotDirectory(raw: unknown): ParsedDirectory {
     let pattern = '';
     let name = '';
     let category = '';
+    let description = '';
 
     if (typeof rec === 'string') {
       pattern = rec.trim();
@@ -124,6 +128,7 @@ export function parseBotDirectory(raw: unknown): ParsedDirectory {
       pattern = firstString(r, PATTERN_KEYS);
       name = firstString(r, NAME_KEYS) || pattern;
       category = firstString(r, CATEGORY_KEYS);
+      description = firstString(r, DESCRIPTION_KEYS);
     }
 
     // A regex-ish pattern is reduced to its longest literal run: matching is
@@ -142,7 +147,9 @@ export function parseBotDirectory(raw: unknown): ParsedDirectory {
     seen.add(pattern);
     const cat = normalizeCategory(category);
     categories[cat] = (categories[cat] ?? 0) + 1;
-    entries.push({ pattern, name: name.slice(0, 80), category: cat });
+    const entry: BotEntry = { pattern, name: name.slice(0, 80), category: cat };
+    if (description) entry.description = description.slice(0, 200);
+    entries.push(entry);
   }
 
   // longest pattern first, so the most specific bot wins a match

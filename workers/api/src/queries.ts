@@ -17,6 +17,7 @@ import { FLAG, ALL_FLAGS, FAKE_SEARCH_MASK, searchRefDomainSql, type FlagName } 
 import { localYMD, localMidnightUtc, localDaySpan, addDays, weekdayMon0, dayStr, tzOffsetMs } from '../../../shared/tz';
 import { monthSuffix, RESERVED_EVENTS_SQL } from '../../../shared/events';
 import { CONFIG } from '../../../shared/config.gen';
+import { matchBot, type BotEntry } from '../../../shared/botdir';
 
 // ---------------------------------------------------------------------------
 // periods: "7d" | "30d" | "90d" | calendar presets → inclusive day range
@@ -2017,7 +2018,7 @@ export async function edge(db: D1Database, siteId: string, period: Period) {
     period: { start: period.start, end: period.end },
     available: false, zone: null,
     totals: { requests: 0, html_requests: 0, pv: 0, gap: 0, gap_share: 0 },
-    days: [] as EdgeDay[], agents: [] as Array<{ user_agent: string; requests: number }>,
+    days: [] as EdgeDay[], agents: [] as EdgeAgent[],
   };
   // migration 0015 not applied yet (an existing deployment upgrading in place)
   // — an optional panel must not be able to break the dashboard around it
@@ -2075,8 +2076,33 @@ export async function edge(db: D1Database, siteId: string, period: Period) {
       gap_share: html ? Math.round(Math.max(0, html - pv) / html * 1000) / 1000 : 0,
     },
     days,
-    agents: agentRows.results,
+    agents: await labelAgents(db, agentRows.results),
   };
+}
+
+type EdgeAgent = { user_agent: string; requests: number; bot?: { name: string; category: string; description?: string } };
+
+/**
+ * Name each edge User-Agent from the imported crawler directory (§6.6), so the
+ * panel can say "GPTBot — AI training" instead of a raw UA string. Display
+ * only, like the directory itself; no directory imported → agents unchanged.
+ */
+async function labelAgents(db: D1Database, agents: Array<{ user_agent: string; requests: number }>): Promise<EdgeAgent[]> {
+  if (!agents.length) return agents;
+  let entries: BotEntry[] = [];
+  try {
+    const row = await db.prepare('SELECT value FROM instance_settings WHERE key = ?')
+      .bind('bot_directory').first<{ value: string }>();
+    if (row) entries = JSON.parse(row.value) as BotEntry[];
+  } catch { return agents; }
+  if (!entries.length) return agents;
+  return agents.map((a) => {
+    const m = matchBot(a.user_agent, entries);
+    if (!m) return a;
+    const bot: NonNullable<EdgeAgent['bot']> = { name: m.name, category: m.category };
+    if (m.description) bot.description = m.description;
+    return { ...a, bot };
+  });
 }
 
 // ---------------------------------------------------------------------------
