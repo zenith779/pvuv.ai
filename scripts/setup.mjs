@@ -157,6 +157,18 @@ async function main() {
 
   // ---- 2. resources ------------------------------------------------------
   step(2, 'Creating Cloudflare resources');
+  // wrangler reads account_id from ./wrangler.toml for every command run here,
+  // and a literal PLACEHOLDER_ACCOUNT_ID there beats CLOUDFLARE_ACCOUNT_ID — so
+  // the account id has to be written before the first resource is created.
+  if (!DRY) {
+    for (const rel of TOMLS) {
+      const file = path.join(ROOT, rel);
+      if (!existsSync(file)) continue;
+      const before = readFileSync(file, 'utf8');
+      const after = before.split('PLACEHOLDER_ACCOUNT_ID').join(accountId);
+      if (after !== before) writeFileSync(file, after);
+    }
+  }
   // Create-then-look-up: creation is allowed to fail (already exists) and the
   // id always comes from a list, which is stable across wrangler versions.
   wrangler(['d1', 'create', 'pvuv-db']);
